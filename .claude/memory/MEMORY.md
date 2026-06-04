@@ -1,0 +1,4 @@
+- [User Profile](user_profile.md) — Backend developer, frontend-only repo, Banglish communication
+- [Folder Structure Rule](feedback_folder_structure.md) — ABSOLUTE: root e shudhu .claude/, ux/, frontend/, CLAUDE.md. Code NEVER at root.
+- [Frontend Blueprint](../frontend-blueprint.md) — Frontend setup template `.claude/frontend-blueprint.md` e ache. `/setup-frontend` command use koro.
+- [shadcn-First Rule](feedback_shadcn_first.md) — Component build er age ALWAYS shadcn MCP check koro, user ke options dao.

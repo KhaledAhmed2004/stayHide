@@ -1,0 +1,54 @@
+{
+  "_description": "Master index — Claude ei file read kore kono screen/feature quickly khuje pabe",
+  "_howToUse": "Notun feature add korle ei file update koro. Claude ALWAYS ei file age porbe kono kaaj korar age.",
+  "_updated": "2026-04-24",
+
+  "features": {},
+
+  "legal-pages": {
+    "name": "Legal Pages Management",
+    "status": "frontend_wip",
+    "phase": 1,
+    "screens": [
+      { "name": "Legal Pages List", "route": "/legal-pages", "doc": null },
+      { "name": "New Legal Page", "route": "/legal-pages/new", "doc": null },
+      { "name": "Edit Legal Page", "route": "/legal-pages/:id", "doc": null }
+    ],
+    "components": [
+      "RichTextEditor (Tiptap)",
+      "LegalPageForm",
+      "getLegalPageColumns"
+    ],
+    "endpoints": 0,
+    "notes": "Mock data only. Backend endpoints pending. Content uses Tiptap rich text (HTML output)."
+  },
+
+  "projects": {
+    "name": "All Projects",
+    "status": "designed",
+    "phase": 1,
+    "screens": [
+      { "name": "Project List", "route": "/projects", "doc": "ux/projects/project-list.md" },
+      { "name": "Project Details", "route": "/projects/:id", "doc": "ux/projects/project-details.md" }
+    ],
+    "modals": [
+      "ProjectFormModal",
+      "ManageMembersModal",
+      "ConfirmDialog"
+    ],
+    "endpoints": 9
+  },
+
+  "_exampleFormat": {
+    "auth": {
+      "name": "Authentication",
+      "status": "done",
+      "phase": 1,
+      "screens": [
+        { "name": "Login", "route": "/login", "doc": "ux/auth/login.md" },
+        { "name": "Forgot Password", "route": "/forgot-password", "doc": "ux/auth/forgot-password.md" }
+      ],
+      "endpoints": 6
+    }
+  }
+}

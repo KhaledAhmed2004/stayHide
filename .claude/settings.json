@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Write",
+      "Edit",
+      "WebFetch",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(node:*)",
+      "Bash(git:*)",
+      "Bash(ls:*)",
+      "Bash(cd:*)",
+      "Bash(cat:*)",
+      "Bash(mkdir:*)",
+      "Bash(taskkill:*)",
+      "Bash(netstat:*)",
+      "Bash(lsof:*)",
+      "mcp__playwright__browser_snapshot",
+      "Read(//c/Users/khaled/AppData/Local/ms-playwright/**)",
+      "Bash(curl -s http://localhost:3000/legal-pages)",
+      "Bash(tasklist //FI \"IMAGENAME eq chrome.exe\")"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(find 'D:\\\\web projects\\\\office-sta\\\\team-managment/frontend/src/app/\\(dashboard\\)' -type f)",
+      "Bash(find 'D:\\\\web projects\\\\office-sta\\\\team-managment/frontend/src' -type f \\\\\\(-name *dashboard* -o -name *layout* \\\\\\))",
+      "Bash(find 'D:\\\\web projects\\\\office-sta\\\\team-managment/frontend/src/app/\\(dashboard\\)' -type d)",
+      "Bash(claude mcp:*)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_evaluate",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_close",
+      "Bash(cd:*)",
+      "mcp__playwright__browser_press_key"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "shadcn"
+  ],
+  "autoMemoryDirectory": "./.claude/memory"
+}
