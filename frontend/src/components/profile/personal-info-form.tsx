@@ -13,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { updateProfile } from "@/lib/mock/admin-profile";
 import type { AdminProfile } from "@/types";
 
@@ -26,9 +25,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
   const [lastName, setLastName] = useState(profile.lastName);
   const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
-  const [bio, setBio] = useState(profile.bio);
-  const [jobTitle, setJobTitle] = useState(profile.jobTitle);
-  const [department, setDepartment] = useState(profile.department);
   const [location, setLocation] = useState(profile.location);
   const [submitting, setSubmitting] = useState(false);
 
@@ -38,9 +34,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
     setLastName(profile.lastName);
     setEmail(profile.email);
     setPhone(profile.phone);
-    setBio(profile.bio);
-    setJobTitle(profile.jobTitle);
-    setDepartment(profile.department);
     setLocation(profile.location);
   }, [profile]);
 
@@ -49,9 +42,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
     lastName !== profile.lastName ||
     email !== profile.email ||
     phone !== profile.phone ||
-    bio !== profile.bio ||
-    jobTitle !== profile.jobTitle ||
-    department !== profile.department ||
     location !== profile.location;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -66,9 +56,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
       lastName: lastName.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      bio: bio.trim(),
-      jobTitle: jobTitle.trim(),
-      department: department.trim(),
       location: location.trim(),
     });
     setSubmitting(false);
@@ -80,9 +67,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
     setLastName(profile.lastName);
     setEmail(profile.email);
     setPhone(profile.phone);
-    setBio(profile.bio);
-    setJobTitle(profile.jobTitle);
-    setDepartment(profile.department);
     setLocation(profile.location);
   };
 
@@ -133,22 +117,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
                 placeholder="+1 (555) 000-0000"
               />
             </Field>
-            <Field id="jobTitle" label="Job title">
-              <Input
-                id="jobTitle"
-                value={jobTitle}
-                onChange={(e) => setJobTitle(e.target.value)}
-                maxLength={80}
-              />
-            </Field>
-            <Field id="department" label="Department">
-              <Input
-                id="department"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                maxLength={80}
-              />
-            </Field>
             <Field id="location" label="Location" className="sm:col-span-2">
               <Input
                 id="location"
@@ -159,21 +127,6 @@ export function PersonalInfoForm({ profile }: PersonalInfoFormProps) {
               />
             </Field>
           </div>
-
-          <Field id="bio" label="Bio" hint="Short description visible on your profile">
-            <Textarea
-              id="bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={3}
-              maxLength={280}
-              className="resize-none"
-              placeholder="Tell your team a bit about yourself..."
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {bio.length}/280 characters
-            </p>
-          </Field>
 
           <div className="flex items-center justify-end gap-2 border-t pt-4">
             <Button

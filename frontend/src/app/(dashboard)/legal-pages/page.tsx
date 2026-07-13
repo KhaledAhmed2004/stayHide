@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -10,8 +10,10 @@ import {
   FileEdit,
   Archive,
   Eye,
+  Trash2Icon,
 } from "lucide-react";
 import { DataTable } from "@/components/ui/data-table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,48 +25,61 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { ConfirmDialog } from "@/components/dashboard/confirm-dialog";
-import { getLegalPageColumns } from "@/components/legal-pages";
 import {
-  deleteLegalPage,
-  duplicateLegalPage,
-  listLegalPages,
-} from "@/lib/mock/legal-pages";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { getLegalPageColumns } from "@/components/legal-pages";
+import { legalService } from "@/services/legal.service";
 import type { LegalPage, LegalPageStatus } from "@/types";
 
-type FilterTab = "all" | LegalPageStatus;
+type FilterTab = "all" | LegalPageStatus | "trash";
 
 export default function LegalPagesPage() {
   const router = useRouter();
-  const [pages, setPages] = useState<LegalPage[]>(() => listLegalPages());
+  const [activePages, setActivePages] = useState<LegalPage[]>([]);
+  const [trashPages, setTrashPages] = useState<LegalPage[]>([]);
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [deleteTarget, setDeleteTarget] = useState<LegalPage | null>(null);
+  const [hardDeleteTarget, setHardDeleteTarget] = useState<LegalPage | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<LegalPage | null>(null);
   const [previewTarget, setPreviewTarget] = useState<LegalPage | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const refresh = useCallback(() => {
-    setPages(listLegalPages());
+  const refresh = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const [activeRes, trashRes] = await Promise.all([
+        legalService.listLegalPages(),
+        legalService.listTrashLegalPages()
+      ]);
+      if (activeRes.success) setActivePages(activeRes.data);
+      if (trashRes.success) setTrashPages(trashRes.data);
+    } catch (error) {
+      toast.error("Failed to fetch legal pages");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   const handleEdit = useCallback(
     (page: LegalPage) => {
-      router.push(`/legal-pages/${page.id}`);
+      router.push(`/legal-pages/${page.slug}`);
     },
     [router]
   );
 
-  const handleDuplicate = useCallback(
-    (page: LegalPage) => {
-      try {
-        const copy = duplicateLegalPage(page.id);
-        refresh();
-        toast.success(`Duplicated as "${copy.title}"`);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to duplicate";
-        toast.error(msg);
-      }
-    },
-    [refresh]
-  );
 
   const handlePreview = useCallback((page: LegalPage) => {
     setPreviewTarget(page);
@@ -76,34 +91,74 @@ export default function LegalPagesPage() {
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    deleteLegalPage(deleteTarget.id);
-    refresh();
-    toast.success(`"${deleteTarget.title}" deleted`);
+    try {
+      await legalService.deleteLegalPage(deleteTarget.slug);
+      toast.success(`"${deleteTarget.title}" moved to trash`);
+      setDeleteTarget(null);
+      refresh();
+    } catch (error) {
+      toast.error("Failed to move legal page to trash");
+    }
   }, [deleteTarget, refresh]);
+
+  const handleHardDeleteRequest = useCallback((page: LegalPage) => {
+    setHardDeleteTarget(page);
+  }, []);
+
+  const confirmHardDelete = useCallback(async () => {
+    if (!hardDeleteTarget) return;
+    try {
+      await legalService.hardDeleteLegalPage(hardDeleteTarget.slug);
+      toast.success(`"${hardDeleteTarget.title}" permanently deleted`);
+      setHardDeleteTarget(null);
+      refresh();
+    } catch (error) {
+      toast.error("Failed to permanently delete legal page");
+    }
+  }, [hardDeleteTarget, refresh]);
+
+  const handleRestoreRequest = useCallback((page: LegalPage) => {
+    setRestoreTarget(page);
+  }, []);
+
+  const confirmRestore = useCallback(async () => {
+    if (!restoreTarget) return;
+    try {
+      await legalService.restoreLegalPage(restoreTarget.slug);
+      toast.success(`"${restoreTarget.title}" restored successfully`);
+      setRestoreTarget(null);
+      refresh();
+    } catch (error) {
+      toast.error("Failed to restore legal page");
+    }
+  }, [restoreTarget, refresh]);
 
   const columns = useMemo(
     () =>
       getLegalPageColumns({
         onEdit: handleEdit,
-        onDuplicate: handleDuplicate,
         onDelete: handleDeleteRequest,
         onPreview: handlePreview,
+        onRestore: handleRestoreRequest,
+        onHardDelete: handleHardDeleteRequest,
       }),
-    [handleEdit, handleDuplicate, handleDeleteRequest, handlePreview]
+    [handleEdit, handleDeleteRequest, handlePreview, handleRestoreRequest, handleHardDeleteRequest]
   );
 
   const filteredPages = useMemo(() => {
-    if (activeTab === "all") return pages;
-    return pages.filter((p) => p.status === activeTab);
-  }, [pages, activeTab]);
+    if (activeTab === "trash") return trashPages;
+    if (activeTab === "all") return activePages;
+    return activePages.filter((p) => p.status === activeTab);
+  }, [activePages, trashPages, activeTab]);
 
   const stats = useMemo(() => {
-    const total = pages.length;
-    const published = pages.filter((p) => p.status === "published").length;
-    const draft = pages.filter((p) => p.status === "draft").length;
-    const archived = pages.filter((p) => p.status === "archived").length;
-    return { total, published, draft, archived };
-  }, [pages]);
+    const total = activePages.length;
+    const published = activePages.filter((p) => p.status === "published").length;
+    const draft = activePages.filter((p) => p.status === "draft").length;
+    const archived = activePages.filter((p) => p.status === "archived").length;
+    const trash = trashPages.length;
+    return { total, published, draft, archived, trash };
+  }, [activePages, trashPages]);
 
   return (
     <div className="space-y-8 pb-10">
@@ -137,7 +192,11 @@ export default function LegalPagesPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <div className="text-2xl font-bold">{stats.total}</div>
+            )}
             <div className="flex items-center mt-1 text-xs text-blue-600/70 dark:text-blue-400/70">
               <span className="font-medium">All legal documents</span>
             </div>
@@ -153,7 +212,11 @@ export default function LegalPagesPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.published}</div>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <div className="text-2xl font-bold">{stats.published}</div>
+            )}
             <div className="flex items-center mt-1 text-xs text-emerald-600/70 dark:text-emerald-400/70">
               <span className="font-medium">Visible to end users</span>
             </div>
@@ -169,7 +232,11 @@ export default function LegalPagesPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.draft}</div>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <div className="text-2xl font-bold">{stats.draft}</div>
+            )}
             <div className="flex items-center mt-1 text-xs text-orange-600/70 dark:text-orange-400/70">
               <span className="font-medium">Work-in-progress pages</span>
             </div>
@@ -185,7 +252,11 @@ export default function LegalPagesPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.archived}</div>
+            {isLoading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <div className="text-2xl font-bold">{stats.archived}</div>
+            )}
             <div className="flex items-center mt-1 text-xs text-slate-600/70 dark:text-slate-400/70">
               <span className="font-medium">Retired documents</span>
             </div>
@@ -206,24 +277,121 @@ export default function LegalPagesPage() {
           <TabsTrigger value="archived">
             Archived ({stats.archived})
           </TabsTrigger>
+          <TabsTrigger
+            value="trash"
+            className="text-red-600 dark:text-red-400 data-[state=active]:bg-red-100 data-[state=active]:text-red-700 dark:data-[state=active]:bg-red-950 dark:data-[state=active]:text-red-300"
+          >
+            Trash ({stats.trash})
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <DataTable columns={columns} data={filteredPages} searchKey="title" />
-
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDelete}
-        title="Delete legal page?"
-        description={
-          deleteTarget
-            ? `"${deleteTarget.title}" will be permanently removed. This action cannot be undone.`
-            : ""
+      <DataTable 
+        columns={columns} 
+        data={filteredPages} 
+        searchKey="title" 
+        isLoading={isLoading} 
+        emptyStateTitle={
+          activePages.length === 0 && activeTab === "all" 
+            ? "No legal pages yet" 
+            : activeTab === "trash"
+            ? "Trash is empty"
+            : "No results found"
         }
-        confirmText="Delete"
-        variant="danger"
+        emptyStateDescription={
+          activePages.length === 0 && activeTab === "all"
+            ? "Create your first privacy policy, terms of service, or custom legal document to get started."
+            : activeTab === "trash"
+            ? "There are no deleted legal pages."
+            : "Try adjusting your search or filters."
+        }
+        emptyState={
+          (activeTab !== "trash" && activeTab !== "archived") ? (
+            <Button 
+              onClick={() => router.push("/legal-pages/new")} 
+              className="mt-4 shadow-sm px-6 h-10"
+            >
+              <Plus className="mr-2 size-4" />
+              Create New Legal Page
+            </Button>
+          ) : undefined
+        }
       />
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+              <Trash2Icon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Move to trash?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `"${deleteTarget.title}" will be moved to the trash. It will be permanently deleted after 30 days.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
+              Move to Trash
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!hardDeleteTarget}
+        onOpenChange={(open) => !open && setHardDeleteTarget(null)}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+              <Trash2Icon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Permanently delete?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {hardDeleteTarget
+                ? `"${hardDeleteTarget.title}" will be permanently removed. This action cannot be undone.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirmHardDelete}>
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!restoreTarget}
+        onOpenChange={(open) => !open && setRestoreTarget(null)}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary">
+              <CheckCircle2 />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Restore legal page?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {restoreTarget
+                ? `"${restoreTarget.title}" will be restored and visible in the active list again.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmRestore}>
+              Restore
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog
         open={!!previewTarget}
@@ -255,7 +423,7 @@ export default function LegalPagesPage() {
             <Button
               onClick={() => {
                 if (previewTarget) {
-                  router.push(`/legal-pages/${previewTarget.id}`);
+                  router.push(`/legal-pages/${previewTarget.slug}`);
                 }
               }}
               className="h-10"

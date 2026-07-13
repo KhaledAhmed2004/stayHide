@@ -731,6 +731,8 @@ export interface LegalPage {
   slug: string;
   content: string;
   status: LegalPageStatus;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

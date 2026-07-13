@@ -46,26 +46,7 @@ export default function DashboardPage() {
             {formatDate(startOfMonth)} – {formatDate(today)}
           </span>
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="outline" size="sm" className="gap-2 text-xs" />
-            }
-          >
-            <Download className="size-3.5" />
-            Export
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem>
-              <FileSpreadsheet className="mr-2 size-4" />
-              Export as Excel
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <FileText className="mr-2 size-4" />
-              Export as PDF
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+
       </PageHeader>
 
       {/* KPI Stats — PauseKit-relevant */}
@@ -75,12 +56,7 @@ export default function DashboardPage() {
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="reports" disabled>
-            Reports
-          </TabsTrigger>
-          <TabsTrigger value="activity" disabled>
-            Activity
-          </TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -90,18 +66,19 @@ export default function DashboardPage() {
             <UserGrowthChart />
           </div>
 
-          {/* Funnel + Top Trigger Foods */}
+          {/* Funnel + Recent Activity */}
           <div className="grid gap-4 lg:grid-cols-7">
             <SubscriberFunnelCard />
-            <TopTriggerFoodsCard />
-          </div>
-
-          {/* Top Symptoms + Recent Activity */}
-          <div className="grid gap-4 lg:grid-cols-7">
-            <TopSymptomsCard />
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-3 h-full">
               <RecentActivityCard />
             </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="reports" className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-7">
+            <TopTriggerFoodsCard />
+            <TopSymptomsCard />
           </div>
         </TabsContent>
       </Tabs>

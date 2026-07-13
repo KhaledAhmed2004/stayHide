@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,8 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { authService } from "@/services/auth.service";
+import { Verify2FAForm } from "./verify-2fa-form";
 
 export function LoginForm({
   className,
@@ -22,6 +24,23 @@ export function LoginForm({
 }: React.ComponentProps<"form">) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [tempToken, setTempToken] = useState<string | null>(null);
+
+  const validate = (email: string, password: string) => {
+    const newErrors: { email?: string; password?: string } = {};
+    if (!email) {
+      newErrors.email = "Email is required";
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
+    if (!password) {
+      newErrors.password = "Password is required";
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,24 +48,50 @@ export function LoginForm({
     const email = data.get("email") as string;
     const password = data.get("password") as string;
 
-    if (!email || !password) {
-      toast.error("Email and password are required");
+    if (!validate(email, password)) {
       return;
     }
 
     setIsSubmitting(true);
-    // Mock auth — replace with real API later
-    await new Promise((r) => setTimeout(r, 600));
-    toast.success("Welcome back!");
-    router.push("/");
+    try {
+      const response = await authService.login(email, password);
+      
+      if (response.success && response.data) {
+        if (response.data.twoFactorRequired && response.data.tempToken) {
+          setTempToken(response.data.tempToken);
+          toast.info("Two-factor authentication required.");
+          return; // Skip normal login
+        }
+
+        // Store tokens in localStorage
+        if (response.data.accessToken) {
+          localStorage.setItem("accessToken", response.data.accessToken);
+        }
+        if (response.data.refreshToken) {
+          localStorage.setItem("refreshToken", response.data.refreshToken);
+        }
+        
+        toast.success(response.message || "User logged in successfully.");
+        router.push("/");
+      } else {
+        toast.error(response.message || "Login failed");
+      }
+    } catch (error: any) {
+      toast.error(error?.message || "An error occurred during login");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleGithubLogin = () => {
-    toast.info("GitHub login not configured yet");
-  };
+  if (tempToken) {
+    return (
+      <Verify2FAForm tempToken={tempToken} className={className} />
+    );
+  }
 
   return (
     <form
+      noValidate
       onSubmit={handleSubmit}
       className={cn("flex flex-col gap-6", className)}
       {...props}
@@ -65,9 +110,18 @@ export function LoginForm({
             name="email"
             type="email"
             placeholder="you@company.com"
+            defaultValue="admin@example.com"
             autoComplete="email"
-            required
+            aria-invalid={!!errors.email}
+            className={cn(errors.email && "border-destructive focus-visible:ring-destructive")}
+            onChange={() => setErrors((prev) => ({ ...prev, email: undefined }))}
           />
+          {errors.email && (
+            <p className="flex items-center gap-1.5 text-sm text-destructive font-medium mt-1">
+              <AlertCircle className="h-4 w-4" />
+              {errors.email}
+            </p>
+          )}
         </Field>
         <Field>
           <div className="flex items-center">
@@ -79,13 +133,40 @@ export function LoginForm({
               Forgot your password?
             </Link>
           </div>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
+          <div className="relative">
+            <Input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="********"
+              defaultValue="strong_password_here"
+              autoComplete="current-password"
+              aria-invalid={!!errors.password}
+              className={cn(
+                "pr-10",
+                errors.password && "border-destructive focus-visible:ring-destructive"
+              )}
+              onChange={() => setErrors((prev) => ({ ...prev, password: undefined }))}
+            />
+            <button
+              type="button"
+              className="absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground hover:text-foreground"
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="sr-only">{showPassword ? "Hide password" : "Show password"}</span>
+            </button>
+          </div>
+          {errors.password && (
+            <p className="flex items-center gap-1.5 text-sm text-destructive font-medium mt-1">
+              <AlertCircle className="h-4 w-4" />
+              {errors.password}
+            </p>
+          )}
         </Field>
         <Field>
           <Button type="submit" disabled={isSubmitting}>
@@ -98,29 +179,6 @@ export function LoginForm({
               "Login"
             )}
           </Button>
-        </Field>
-        <FieldSeparator>Or continue with</FieldSeparator>
-        <Field>
-          <Button
-            variant="outline"
-            type="button"
-            onClick={handleGithubLogin}
-            disabled={isSubmitting}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <path
-                d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
-                fill="currentColor"
-              />
-            </svg>
-            Login with GitHub
-          </Button>
-          <FieldDescription className="text-center">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="underline underline-offset-4">
-              Sign up
-            </Link>
-          </FieldDescription>
         </Field>
       </FieldGroup>
     </form>

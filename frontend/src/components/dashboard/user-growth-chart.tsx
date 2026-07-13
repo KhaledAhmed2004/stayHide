@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -22,37 +23,63 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
-
-const chartData = [
-  { month: "May", newUsers: 12, activeUsers: 48 },
-  { month: "Jun", newUsers: 18, activeUsers: 62 },
-  { month: "Jul", newUsers: 15, activeUsers: 71 },
-  { month: "Aug", newUsers: 24, activeUsers: 89 },
-  { month: "Sep", newUsers: 30, activeUsers: 108 },
-  { month: "Oct", newUsers: 22, activeUsers: 125 },
-  { month: "Nov", newUsers: 35, activeUsers: 152 },
-  { month: "Dec", newUsers: 28, activeUsers: 170 },
-  { month: "Jan", newUsers: 41, activeUsers: 198 },
-  { month: "Feb", newUsers: 38, activeUsers: 221 },
-  { month: "Mar", newUsers: 52, activeUsers: 258 },
-  { month: "Apr", newUsers: 47, activeUsers: 289 },
-];
+import { adminService, ChartMetric } from "@/services/admin.service";
+import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
-  newUsers: {
-    label: "New users",
+  newMembers: {
+    label: "New Members",
     color: "var(--color-chart-2)",
   },
-  activeUsers: {
-    label: "Active users",
+  activeSubscribers: {
+    label: "Active Subscribers",
     color: "var(--color-chart-1)",
   },
 } satisfies ChartConfig;
 
 export function UserGrowthChart() {
-  const latestActive = chartData[chartData.length - 1].activeUsers;
-  const prevActive = chartData[chartData.length - 2].activeUsers;
-  const delta = ((latestActive - prevActive) / prevActive) * 100;
+  const [chartData, setChartData] = useState<ChartMetric[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchChartMetrics() {
+      try {
+        const response = await adminService.getChartMetrics();
+        if (response.success && response.data) {
+          setChartData(response.data);
+        }
+      } catch (error) {
+        toast.error("Failed to load chart metrics");
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchChartMetrics();
+  }, []);
+
+  if (loading) {
+    return (
+      <Card className="col-span-1 lg:col-span-3">
+        <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+          <div>
+            <Skeleton className="h-6 w-32 mb-1" />
+            <Skeleton className="h-4 w-40" />
+          </div>
+          <Skeleton className="h-8 w-16" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-[240px] w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (chartData.length === 0) return null;
+
+  const latestActive = chartData[chartData.length - 1].activeSubscribers || 0;
+  const prevActive = chartData[chartData.length - 2]?.activeSubscribers || latestActive;
+  const delta = prevActive > 0 ? ((latestActive - prevActive) / prevActive) * 100 : 0;
   const isUp = delta >= 0;
 
   return (
@@ -61,9 +88,9 @@ export function UserGrowthChart() {
         <div>
           <CardTitle className="flex items-center gap-2">
             <Users className="size-4 text-muted-foreground" />
-            User Growth
+            Membership Growth
           </CardTitle>
-          <CardDescription>New vs active users</CardDescription>
+          <CardDescription>New members vs active subscribers</CardDescription>
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold tracking-tight">
@@ -98,24 +125,24 @@ export function UserGrowthChart() {
               <linearGradient id="active-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor="var(--color-activeUsers)"
+                  stopColor="var(--color-activeSubscribers)"
                   stopOpacity={0.35}
                 />
                 <stop
                   offset="95%"
-                  stopColor="var(--color-activeUsers)"
+                  stopColor="var(--color-activeSubscribers)"
                   stopOpacity={0}
                 />
               </linearGradient>
               <linearGradient id="new-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor="var(--color-newUsers)"
+                  stopColor="var(--color-newMembers)"
                   stopOpacity={0.3}
                 />
                 <stop
                   offset="95%"
-                  stopColor="var(--color-newUsers)"
+                  stopColor="var(--color-newMembers)"
                   stopOpacity={0}
                 />
               </linearGradient>
@@ -138,8 +165,8 @@ export function UserGrowthChart() {
             <ChartTooltip content={<ChartTooltipContent />} />
             <Area
               type="monotone"
-              dataKey="activeUsers"
-              stroke="var(--color-activeUsers)"
+              dataKey="activeSubscribers"
+              stroke="var(--color-activeSubscribers)"
               strokeWidth={2}
               fill="url(#active-fill)"
               dot={false}
@@ -147,8 +174,8 @@ export function UserGrowthChart() {
             />
             <Area
               type="monotone"
-              dataKey="newUsers"
-              stroke="var(--color-newUsers)"
+              dataKey="newMembers"
+              stroke="var(--color-newMembers)"
               strokeWidth={2}
               fill="url(#new-fill)"
               dot={false}

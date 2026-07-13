@@ -4,7 +4,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, FileX2 } from "lucide-react";
 import { LegalPageForm } from "@/components/legal-pages";
-import { getLegalPage } from "@/lib/mock/legal-pages";
+import { legalService } from "@/services/legal.service";
 import type { LegalPage } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,15 @@ export default function EditLegalPagePage({
   const [page, setPage] = useState<LegalPage | null | undefined>(undefined);
 
   useEffect(() => {
-    setPage(getLegalPage(id) ?? null);
+    legalService.getLegalPage(id)
+      .then((res) => {
+        if (res.success) {
+          setPage(res.data);
+        } else {
+          setPage(null);
+        }
+      })
+      .catch(() => setPage(null));
   }, [id]);
 
   if (page === undefined) {
@@ -88,16 +96,8 @@ export default function EditLegalPagePage({
               Update content, change status, or adjust the slug.
             </p>
           </div>
-          <div className="grid gap-1 rounded-md border bg-muted/30 px-4 py-2 text-xs text-muted-foreground sm:text-right">
-            <div>
-              <span className="font-medium text-foreground">Created:</span>{" "}
-              {formatDate(page.createdAt)}
-            </div>
-            <div>
-              <span className="font-medium text-foreground">Updated:</span>{" "}
-              {formatDate(page.updatedAt)}
-            </div>
-            <div className="font-mono">ID: {page.id}</div>
+          <div className="flex items-center rounded-full border bg-muted/30 px-3 py-1 text-xs text-muted-foreground sm:text-right">
+            Last updated on {formatDate(page.updatedAt)}
           </div>
         </div>
       </div>

@@ -36,14 +36,6 @@ const DENSITY_OPTIONS: { value: DensityOption; label: string }[] = [
   { value: "spacious", label: "Spacious" },
 ];
 
-const DIGEST_OPTIONS: {
-  value: AdminPreferences["emailDigest"];
-  label: string;
-}[] = [
-  { value: "off", label: "Off" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-];
 
 export function AppearanceSection() {
   const { theme, setTheme } = useTheme();
@@ -95,7 +87,7 @@ export function AppearanceSection() {
             />
           </div>
 
-          <div className="py-4">
+          <div className="py-4 last:pb-2">
             <SettingsRow
               label="Density"
               description="Adjust spacing for tables and lists."
@@ -113,36 +105,6 @@ export function AppearanceSection() {
                   </SelectTrigger>
                   <SelectContent>
                     {DENSITY_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              }
-            />
-          </div>
-
-          <div className="py-4 last:pb-2">
-            <SettingsRow
-              label="Email digest"
-              description="Receive a summary of activity by email."
-              control={
-                <Select
-                  value={prefs.emailDigest}
-                  onValueChange={(v) => {
-                    if (!v) return;
-                    updatePreferences({
-                      emailDigest: v as AdminPreferences["emailDigest"],
-                    });
-                    toast.success("Email digest updated");
-                  }}
-                >
-                  <SelectTrigger className="h-9 w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIGEST_OPTIONS.map((o) => (
                       <SelectItem key={o.value} value={o.value}>
                         {o.label}
                       </SelectItem>

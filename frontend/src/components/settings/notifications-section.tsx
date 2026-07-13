@@ -43,11 +43,6 @@ const EVENTS: {
     label: "Payment failed",
     description: "When a charge fails or a card is declining.",
   },
-  {
-    key: "weeklyReport",
-    label: "Weekly report",
-    description: "Summary of metrics, trends, and activity each Monday.",
-  },
 ];
 
 type Channel = keyof NotificationChannel;

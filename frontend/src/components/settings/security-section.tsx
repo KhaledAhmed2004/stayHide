@@ -1,18 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { api } from "@/services/api";
 import {
+  ChevronRight,
+  Clock,
+  Compass,
   Eye,
   EyeOff,
   KeyRound,
   Laptop,
   LogOut,
+  MapPin,
   Monitor,
+  Network,
   Shield,
+  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Tablet,
-  Trash2,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -24,6 +31,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogMedia,
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,16 +39,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import { SettingsRow, SettingsSection } from "./settings-section";
+import { Enable2FAModal } from "./enable-2fa-modal";
+import { Disable2FAModal } from "./disable-2fa-modal";
 import {
   revokeAllOtherSessions,
   revokeSession,
   toggleTwoFactor,
 } from "@/lib/mock/admin-profile";
-import {
-  useAdminProfile,
-  useAdminSessions,
-} from "@/hooks/use-admin-profile";
+import { useAdminProfile } from "@/hooks/use-admin-profile";
 import { cn } from "@/lib/utils";
 import type { AdminSession } from "@/lib/mock/admin-profile";
 
@@ -65,20 +73,39 @@ function relativeTime(iso: string): string {
 
 export function SecuritySection() {
   const profile = useAdminProfile();
-  const sessions = useAdminSessions();
+  const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
 
   const [revokeTarget, setRevokeTarget] = useState<AdminSession | null>(null);
-  const [showRevokeAll, setShowRevokeAll] = useState(false);
-  const [showDanger, setShowDanger] = useState(false);
+  const [showSecureAccount, setShowSecureAccount] = useState(false);
+  const [showEnable2FA, setShowEnable2FA] = useState(false);
+  const [showDisable2FA, setShowDisable2FA] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    api.get<{ data: { sessions: AdminSession[] } }>("/v1/users/me/sessions")
+      .then((res) => {
+        if (mounted) {
+          setSessions(res.data.sessions);
+          setLoadingSessions(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch sessions", err);
+        if (mounted) setLoadingSessions(false);
+      });
+    return () => { mounted = false; };
+  }, []);
 
   const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length;
 
   return (
-    <SettingsSection
-      id="security"
-      title="Security"
-      description="Protect your account with strong authentication and session control."
-    >
+    <>
+      <SettingsSection
+        id="security"
+        title="Security"
+        description="Protect your account with strong authentication and session control."
+      >
       {/* Password */}
       <Card>
         <CardContent className="space-y-1 py-2">
@@ -109,12 +136,11 @@ export function SecuritySection() {
                   <Switch
                     checked={profile.twoFactorEnabled}
                     onCheckedChange={(v) => {
-                      toggleTwoFactor(v);
-                      toast.success(
-                        v
-                          ? "Two-factor authentication enabled"
-                          : "Two-factor authentication disabled"
-                      );
+                      if (v) {
+                        setShowEnable2FA(true);
+                      } else {
+                        setShowDisable2FA(true);
+                      }
                     }}
                     aria-label="Toggle two-factor authentication"
                   />
@@ -127,108 +153,138 @@ export function SecuritySection() {
 
       {/* Active sessions */}
       <Card>
-        <CardContent className="p-0">
-          <div className="flex items-center justify-between border-b px-5 py-3">
-            <div>
-              <p className="text-sm font-semibold">Active sessions</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Devices currently signed in to your account.
-              </p>
+        <CardContent className="p-6">
+          <div className="space-y-4">
+            <div className="flex items-start sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold tracking-tight">Active sessions</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Devices currently signed in to your account.
+                </p>
+              </div>
             </div>
-            {otherSessionsCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowRevokeAll(true)}
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              >
-                <LogOut className="mr-1.5 size-3.5" />
-                Sign out all
-              </Button>
-            )}
-          </div>
-          <ul className="divide-y divide-border">
-            {sessions.map((s) => {
-              const Icon = deviceIcon(s.device);
-              return (
-                <li
-                  key={s.id}
-                  className="flex items-center gap-4 px-5 py-3.5"
-                >
+
+            <div className="space-y-3 mt-4">
+              {sessions.map((s) => {
+                const Icon = deviceIcon(s.device);
+                const isMobile = s.device.toLowerCase().includes("iphone") || s.device.toLowerCase().includes("android");
+                const isTablet = s.device.toLowerCase().includes("ipad") || s.device.toLowerCase().includes("tablet");
+
+                let colorTheme = "bg-muted text-muted-foreground border-border";
+                if (s.isCurrent) {
+                  colorTheme = "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400";
+                } else if (isMobile) {
+                  colorTheme = "bg-blue-500/10 border-blue-500/20 text-blue-600 dark:text-blue-400";
+                } else if (isTablet) {
+                  colorTheme = "bg-purple-500/10 border-purple-500/20 text-purple-600 dark:text-purple-400";
+                } else {
+                  colorTheme = "bg-slate-500/10 border-slate-500/20 text-slate-600 dark:text-slate-400";
+                }
+
+                return (
                   <div
+                    key={s.id}
                     className={cn(
-                      "flex size-9 items-center justify-center rounded-lg",
-                      s.isCurrent
-                        ? "bg-primary/15 text-primary"
-                        : "bg-muted text-muted-foreground"
+                      "flex flex-col sm:flex-row sm:items-center gap-5 p-5 rounded-xl border bg-card text-card-foreground shadow-sm transition-colors hover:border-foreground/20",
+                      s.isCurrent ? "border-emerald-500/30" : "border-border/50"
                     )}
                   >
-                    <Icon className="size-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold">
-                        {s.device}
-                      </p>
-                      {s.isCurrent && (
-                        <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                          THIS DEVICE
-                        </span>
+                    <div className="flex items-start gap-5 flex-1 min-w-0">
+                      <div
+                        className={cn(
+                          "flex size-14 shrink-0 items-center justify-center rounded-2xl border",
+                          colorTheme
+                        )}
+                      >
+                        <Icon className="size-6" />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-base font-bold text-foreground">
+                            {s.device}
+                          </p>
+                          {s.isCurrent ? (
+                            <Badge variant="outline" className="h-5 px-2 text-[10px] uppercase font-bold tracking-wider bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:text-emerald-400 rounded-full gap-1">
+                              <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+                              This device
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className={cn("h-6 px-2.5 text-[11px] font-medium gap-1.5 rounded-md shrink-0", colorTheme)}>
+                              <Clock className="size-3.5" />
+                              {relativeTime(s.lastActiveAt)}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1.5">
+                            <Compass className="size-3.5" />
+                            {s.browser}
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <MapPin className="size-3.5" />
+                            {s.location}
+                          </span>
+                          <span className="flex items-center gap-1.5">
+                            <Network className="size-3.5" />
+                            {s.ipAddress}
+                          </span>
+                        </div>
+
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-4 mt-4 sm:mt-0 ml-[76px] sm:ml-0 shrink-0">
+                      {!s.isCurrent && (
+                        <Button
+                          variant="outline"
+                          onClick={() => setRevokeTarget(s)}
+                          className="h-9 px-4 text-xs font-semibold text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive transition-colors"
+                        >
+                          Sign out
+                        </Button>
                       )}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {s.browser} · {s.location} · {s.ipAddress}
-                    </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs font-medium">
-                      {relativeTime(s.lastActiveAt)}
-                    </p>
-                    {!s.isCurrent && (
-                      <button
-                        onClick={() => setRevokeTarget(s)}
-                        className="mt-0.5 text-[11px] font-semibold text-destructive hover:underline"
-                      >
-                        Sign out
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/50 bg-muted/20 mt-4">
+              <div className="flex items-center gap-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <ShieldCheck className="size-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-foreground">Don't recognize a session?</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Sign out of all other devices and change your password for better security.</p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSecureAccount(true)}
+                className="shrink-0 h-9 px-4 text-xs font-semibold hover:bg-foreground hover:text-background transition-colors"
+              >
+                Secure your account
+                <ChevronRight className="ml-1.5 size-3.5" />
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Danger zone */}
-      <Card className="border-destructive/30">
-        <CardContent className="space-y-1 py-2">
-          <div className="py-3">
-            <SettingsRow
-              label="Delete account"
-              description="Permanently remove your account and all associated data. This cannot be undone."
-              control={
-                <Button
-                  variant="outline"
-                  className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => setShowDanger(true)}
-                >
-                  <Trash2 className="mr-1.5 size-3.5" />
-                  Delete account
-                </Button>
-              }
-            />
-          </div>
-        </CardContent>
-      </Card>
+
 
       {/* Revoke single session dialog */}
       <AlertDialog
         open={revokeTarget !== null}
         onOpenChange={(o) => !o && setRevokeTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+              <LogOut className="size-6" />
+            </AlertDialogMedia>
             <AlertDialogTitle>Sign out this device?</AlertDialogTitle>
             <AlertDialogDescription>
               {revokeTarget && (
@@ -242,11 +298,17 @@ export function SecuritySection() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                if (!revokeTarget) return;
-                const ok = revokeSession(revokeTarget.id);
-                if (ok) toast.success("Session signed out");
-                setRevokeTarget(null);
+              onClick={async () => {
+                if (!revokeTarget || !revokeTarget.tokenId) return;
+                try {
+                  await api.delete(`/v1/users/me/sessions/${revokeTarget.tokenId}`);
+                  toast.success("Session signed out");
+                  setSessions(s => s.filter(session => session.tokenId !== revokeTarget.tokenId));
+                  setRevokeTarget(null);
+                } catch (err) {
+                  console.error(err);
+                  toast.error("Failed to sign out session");
+                }
               }}
               className="bg-destructive hover:bg-destructive/90"
             >
@@ -256,58 +318,61 @@ export function SecuritySection() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Revoke all dialog */}
-      <AlertDialog open={showRevokeAll} onOpenChange={setShowRevokeAll}>
-        <AlertDialogContent>
+
+
+      {/* Secure Account dialog */}
+      <AlertDialog open={showSecureAccount} onOpenChange={setShowSecureAccount}>
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Sign out all other devices?</AlertDialogTitle>
+            <AlertDialogMedia className="bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
+              <ShieldAlert className="size-6" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Secure Your Account</AlertDialogTitle>
             <AlertDialogDescription>
-              {otherSessionsCount} device{otherSessionsCount === 1 ? "" : "s"}{" "}
-              will be signed out immediately. Your current session will remain
-              active.
+              This action will immediately sign out all other devices. After doing this, we strongly recommend changing your password.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="!flex justify-center sm:justify-center">
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                const n = revokeAllOtherSessions();
-                toast.success(`${n} session${n === 1 ? "" : "s"} signed out`);
-                setShowRevokeAll(false);
+              onClick={async () => {
+                try {
+                  const res = await api.delete<{ data: { accessToken: string } }>("/v1/users/me/sessions");
+                  if (res.data?.accessToken) {
+                    localStorage.setItem("accessToken", res.data.accessToken);
+                  }
+                  
+                  const n = sessions.filter(s => !s.isCurrent).length;
+                  toast.success(`${n} other session${n === 1 ? "" : "s"} signed out. Please change your password now.`);
+                  setSessions(s => s.filter(session => session.isCurrent));
+                  setShowSecureAccount(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (err) {
+                  console.error(err);
+                  toast.error("Failed to secure account");
+                }
               }}
-              className="bg-destructive hover:bg-destructive/90"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
             >
-              Sign out all
+              Sign out other devices
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Danger zone dialog */}
-      <AlertDialog open={showDanger} onOpenChange={setShowDanger}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete account permanently?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. All your data, settings, and history
-              will be permanently removed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                toast.info("Account deletion not available in demo mode");
-                setShowDanger(false);
-              }}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              I understand, delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+
     </SettingsSection>
+      <Enable2FAModal 
+        open={showEnable2FA} 
+        onOpenChange={setShowEnable2FA} 
+        onSuccess={() => toggleTwoFactor(true)} 
+      />
+      <Disable2FAModal 
+        open={showDisable2FA} 
+        onOpenChange={setShowDisable2FA} 
+        onSuccess={() => toggleTwoFactor(false)} 
+      />
+    </>
   );
 }
 
@@ -318,7 +383,9 @@ function ChangePasswordButton() {
   const [confirm, setConfirm] = useState("");
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNext, setShowNext] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [currentError, setCurrentError] = useState<string | undefined>();
 
   const reset = () => {
     setCurrent("");
@@ -326,25 +393,67 @@ function ChangePasswordButton() {
     setConfirm("");
     setShowCurrent(false);
     setShowNext(false);
+    setShowConfirm(false);
+    setCurrentError(undefined);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const hasMinLen = next.length >= 8;
+  const hasUpper = /[A-Z]/.test(next);
+  const hasLower = /[a-z]/.test(next);
+  const hasNumber = /\d/.test(next);
+  const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(next);
+  
+  const isStrong = hasMinLen && hasUpper && hasLower && hasNumber && hasSpecial;
+  const passwordsMatch = next === confirm && next.length > 0;
+  
+  const confirmError = confirm.length > 0 && !passwordsMatch ? "Passwords do not match" : undefined;
+  const confirmSuccess = passwordsMatch ? "Passwords match" : undefined;
+
+  const handleCurrentChange = (val: string) => {
+    setCurrent(val);
+    if (currentError) setCurrentError(undefined);
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (next.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    if (!isStrong) {
+      toast.error("Password does not meet all requirements");
       return;
     }
-    if (next !== confirm) {
+    if (!passwordsMatch) {
       toast.error("Passwords don't match");
       return;
     }
     setSubmitting(true);
-    setTimeout(() => {
-      toast.success("Password updated");
-      setSubmitting(false);
+    
+    try {
+      await api.post("/v1/auth/change-password", {
+        currentPassword: current,
+        newPassword: next
+      });
+      
+      toast.success("Password updated successfully. Please log in again.");
       reset();
       setOpen(false);
-    }, 600);
+      
+      // Password change invalidates all sessions, including the current one.
+      setTimeout(() => {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
+        window.location.href = "/login";
+      }, 1500);
+      
+    } catch (err: any) {
+      console.error(err);
+      const currentPwError = err?.errorMessages?.find((e: any) => e.path === "currentPassword");
+      if (currentPwError) {
+        setCurrentError(currentPwError.message);
+      } else {
+        toast.error(err?.message || "Failed to change password");
+      }
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -370,28 +479,45 @@ function ChangePasswordButton() {
                 id="current-pw"
                 label="Current password"
                 value={current}
-                onChange={setCurrent}
+                onChange={handleCurrentChange}
                 show={showCurrent}
                 toggleShow={() => setShowCurrent(!showCurrent)}
+                error={currentError}
                 autoFocus
               />
-              <PasswordField
-                id="new-pw"
-                label="New password"
-                value={next}
-                onChange={setNext}
-                show={showNext}
-                toggleShow={() => setShowNext(!showNext)}
-                hint="At least 8 characters"
-              />
+              <div className="space-y-1.5">
+                <PasswordField
+                  id="new-pw"
+                  label="New password"
+                  value={next}
+                  onChange={setNext}
+                  show={showNext}
+                  toggleShow={() => setShowNext(!showNext)}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                  {[
+                    { met: hasMinLen, label: "8+ characters" },
+                    { met: hasUpper, label: "Uppercase letter" },
+                    { met: hasLower, label: "Lowercase letter" },
+                    { met: hasNumber, label: "Number" },
+                    { met: hasSpecial, label: "Special character" }
+                  ].map((req, i) => (
+                    <div key={i} className={cn("flex items-center gap-2 text-xs transition-colors duration-200", req.met ? "text-emerald-500 font-medium" : "text-muted-foreground")}>
+                      {req.met ? <CheckCircle2 className="size-3.5" /> : <div className="size-3.5 rounded-full border border-current opacity-30" />}
+                      {req.label}
+                    </div>
+                  ))}
+                </div>
+              </div>
               <PasswordField
                 id="confirm-pw"
                 label="Confirm new password"
                 value={confirm}
                 onChange={setConfirm}
-                show={showNext}
-                toggleShow={() => setShowNext(!showNext)}
-                hideToggle
+                show={showConfirm}
+                toggleShow={() => setShowConfirm(!showConfirm)}
+                error={confirmError}
+                success={confirmSuccess}
               />
             </div>
             <AlertDialogFooter>
@@ -404,7 +530,7 @@ function ChangePasswordButton() {
               <Button
                 type="submit"
                 disabled={
-                  submitting || !current || !next || !confirm
+                  submitting || !current || !isStrong || !passwordsMatch
                 }
               >
                 {submitting ? "Updating..." : "Update password"}
@@ -427,6 +553,8 @@ function PasswordField({
   hint,
   autoFocus,
   hideToggle,
+  error,
+  success,
 }: {
   id: string;
   label: string;
@@ -437,6 +565,8 @@ function PasswordField({
   hint?: string;
   autoFocus?: boolean;
   hideToggle?: boolean;
+  error?: string;
+  success?: string;
 }) {
   return (
     <div>
@@ -451,7 +581,11 @@ function PasswordField({
           onChange={(e) => onChange(e.target.value)}
           required
           autoFocus={autoFocus}
-          className="pr-9"
+          className={cn(
+            "pr-9 transition-colors",
+            error && "border-destructive focus-visible:ring-destructive",
+            success && "border-emerald-500/50 focus-visible:ring-emerald-500/50"
+          )}
         />
         {!hideToggle && (
           <button
@@ -464,7 +598,14 @@ function PasswordField({
           </button>
         )}
       </div>
-      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
+      {error && <p className="mt-1.5 text-[11px] font-medium text-destructive">{error}</p>}
+      {success && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
+          <CheckCircle2 className="size-3.5" />
+          {success}
+        </p>
+      )}
+      {!error && !success && hint && <p className="mt-1.5 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

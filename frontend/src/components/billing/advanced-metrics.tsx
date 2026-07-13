@@ -19,13 +19,7 @@ export function AdvancedMetrics({ metrics }: AdvancedMetricsProps) {
   const nrrIsHealthy = metrics.nrr >= 100;
 
   const items = [
-    {
-      title: "ARPU",
-      tooltip: "Average Revenue Per User",
-      value: formatMoney(metrics.arpu),
-      sub: "/ active subscriber",
-      icon: Coins,
-    },
+
     {
       title: "LTV",
       tooltip: "Customer Lifetime Value (ARPU / Churn)",
@@ -54,7 +48,7 @@ export function AdvancedMetrics({ metrics }: AdvancedMetricsProps) {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-3 divide-x">
+        <div className="grid grid-cols-2 divide-x">
           {items.map((item, idx) => (
             <div
               key={item.title}

@@ -8,7 +8,6 @@ import {
   ChevronsUpDown,
   LogOut,
   CircleUser,
-  CreditCard,
   Settings,
   FileText,
   Receipt,
@@ -217,10 +216,7 @@ export function AppSidebar() {
                     <Settings className="mr-2 size-4" />
                     Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link href="/billing" />}>
-                    <CreditCard className="mr-2 size-4" />
-                    Billing
-                  </DropdownMenuItem>
+
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem render={<Link href="/login" />}>

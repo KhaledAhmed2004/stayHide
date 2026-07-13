@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -46,7 +46,8 @@ import {
 import { TicketStatusBadge } from "@/components/support/status-badge";
 import { PriorityBadge } from "@/components/support/priority-badge";
 import { SlaIndicator } from "@/components/support/sla-indicator";
-import { useTickets, useTicketStats } from "@/hooks/use-support";
+import { adminService, type SupportTicketStatsData } from "@/services/admin.service";
+import { useTickets } from "@/hooks/use-support";
 import { bulkUpdateStatus } from "@/lib/mock/support";
 import { cn } from "@/lib/utils";
 import type {
@@ -101,7 +102,15 @@ function relativeTime(iso: string): string {
 export default function SupportInboxPage() {
   const router = useRouter();
   const tickets = useTickets();
-  const stats = useTicketStats();
+  const [stats, setStats] = useState<SupportTicketStatsData | null>(null);
+
+  useEffect(() => {
+    adminService.getSupportTicketStats().then((res) => {
+      if (res.success) {
+        setStats(res.data);
+      }
+    });
+  }, []);
 
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
@@ -216,41 +225,37 @@ export default function SupportInboxPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Open"
-          value={stats.open + stats.inProgress + stats.pending}
-          hint={`${stats.open} new · ${stats.inProgress} active · ${stats.pending} pending`}
+          value={stats ? stats.openTickets.new + stats.openTickets.active + stats.openTickets.pending : 0}
+          hint={stats ? `${stats.openTickets.new} new · ${stats.openTickets.active} active · ${stats.openTickets.pending} pending` : "Loading..."}
           icon={Inbox}
           tone="blue"
         />
         <StatCard
           title="Awaiting your reply"
-          value={stats.awaitingReply}
+          value={stats?.awaitingReply ?? 0}
           hint={
-            stats.awaitingReply > 0
+            (stats?.awaitingReply ?? 0) > 0
               ? "Customer is waiting"
               : "Inbox is caught up"
           }
           icon={MailOpen}
-          tone={stats.awaitingReply > 0 ? "amber" : "emerald"}
+          tone={(stats?.awaitingReply ?? 0) > 0 ? "amber" : "emerald"}
         />
         <StatCard
           title="SLA breaching"
-          value={stats.slaBreaching}
+          value={stats?.slaBreaching ?? 0}
           hint={
-            stats.slaBreaching > 0
+            (stats?.slaBreaching ?? 0) > 0
               ? "Requires immediate attention"
               : "All within target"
           }
           icon={AlertTriangle}
-          tone={stats.slaBreaching > 0 ? "red" : "emerald"}
+          tone={(stats?.slaBreaching ?? 0) > 0 ? "red" : "emerald"}
         />
         <StatCard
           title="Avg first response"
-          value={
-            stats.avgFirstResponseMinutes < 60
-              ? `${stats.avgFirstResponseMinutes}m`
-              : `${(stats.avgFirstResponseMinutes / 60).toFixed(1)}h`
-          }
-          hint={`Resolution: ${stats.avgResolutionHours}h avg`}
+          value={`${(stats?.avgFirstResponseHours ?? 0).toFixed(1)}h`}
+          hint={`Resolution: ${(stats?.avgResolutionHours ?? 0).toFixed(1)}h avg`}
           icon={Clock}
           tone="violet"
         />
@@ -266,17 +271,17 @@ export default function SupportInboxPage() {
           }}
         >
           <TabsList>
-            <TabsTrigger value="all">All ({stats.total})</TabsTrigger>
+            <TabsTrigger value="all">All ({stats?.total ?? 0})</TabsTrigger>
             <TabsTrigger value="awaiting_reply">
-              Awaiting reply ({stats.awaitingReply})
+              Awaiting reply ({stats?.awaitingReply ?? 0})
             </TabsTrigger>
-            <TabsTrigger value="open">Open ({stats.open})</TabsTrigger>
+            <TabsTrigger value="open">Open ({stats?.openTickets.new ?? 0})</TabsTrigger>
             <TabsTrigger value="in_progress">
-              In progress ({stats.inProgress})
+              In progress ({stats?.openTickets.active ?? 0})
             </TabsTrigger>
-            <TabsTrigger value="pending">Pending ({stats.pending})</TabsTrigger>
+            <TabsTrigger value="pending">Pending ({stats?.openTickets.pending ?? 0})</TabsTrigger>
             <TabsTrigger value="resolved">
-              Resolved ({stats.resolved})
+              Resolved ({(stats?.byStatus.RESOLVED ?? stats?.byStatus.resolved) ?? 0})
             </TabsTrigger>
           </TabsList>
         </Tabs>

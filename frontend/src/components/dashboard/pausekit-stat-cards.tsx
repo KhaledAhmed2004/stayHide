@@ -5,11 +5,15 @@ import {
   CircleDollarSign,
   Sparkles,
   Users,
+  Loader2,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useUsers } from "@/hooks/use-users";
-import { trialDaysLeft } from "@/components/users/utils";
 import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
+import { adminService, GrowthMetrics } from "@/services/admin.service";
+import { toast } from "sonner";
+import { useCountUp } from "@/hooks/use-count-up";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function formatMoney(n: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -20,56 +24,73 @@ function formatMoney(n: number): string {
 }
 
 export function PauseKitStatCards() {
-  const users = useUsers();
+  const [metrics, setMetrics] = useState<GrowthMetrics | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const activePaying = users.filter(
-    (u) => u.subscriptionStatus === "active"
-  ).length;
-  const trial = users.filter(
-    (u) => u.subscriptionStatus === "trialing"
-  ).length;
-  const trialEndingSoon = users.filter((u) => {
-    if (u.subscriptionStatus !== "trialing") return false;
-    const days = trialDaysLeft(u.trialEndsAt);
-    return days !== null && days <= 2 && days >= 0;
-  }).length;
-  const atRisk = users.filter(
-    (u) => u.engagement === "at_risk" || u.engagement === "low"
-  ).length;
-  const mrr = users.reduce((sum, u) => sum + u.mrr, 0);
-  const arr = mrr * 12;
+  useEffect(() => {
+    async function fetchMetrics() {
+      try {
+        const response = await adminService.getGrowthMetrics();
+        if (response.success && response.data) {
+          setMetrics(response.data);
+        }
+      } catch (error) {
+        toast.error("Failed to load growth metrics");
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchMetrics();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <SkeletonStatCard key={i} />
+        ))}
+      </div>
+    );
+  }
+
+  if (!metrics) {
+    return null;
+  }
+
+  const { activeSubscribers, mrr, trialsEndingSoon, totalMembers } = metrics;
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <StatCard
         title="Active subscribers"
-        value={activePaying}
-        hint={`${trial} on trial`}
+        value={activeSubscribers.value}
+        hint={`${activeSubscribers.trialCount} on trial`}
         icon={Users}
         tone="emerald"
       />
       <StatCard
         title="MRR"
-        value={formatMoney(mrr)}
-        hint={`${formatMoney(arr)} annualized`}
+        value={mrr.value}
+        formatValue={(v) => formatMoney(v)}
+        hint={`${mrr.annualizedFormatted} annualized`}
         icon={CircleDollarSign}
         tone="blue"
       />
       <StatCard
         title="Trials ending soon"
-        value={trialEndingSoon}
+        value={trialsEndingSoon.value}
         hint={
-          trialEndingSoon > 0
-            ? "Within 48h — convert now"
+          trialsEndingSoon.value > 0
+            ? `Within ${trialsEndingSoon.windowHours}h — convert now`
             : "All trials have time"
         }
         icon={Sparkles}
-        tone={trialEndingSoon > 0 ? "amber" : "emerald"}
+        tone={trialsEndingSoon.value > 0 ? "amber" : "emerald"}
       />
       <StatCard
         title="Total members"
-        value={users.length}
-        hint={`${activePaying} paying · ${trial} on trial`}
+        value={totalMembers.value}
+        hint={`${totalMembers.payingCount} paying · ${totalMembers.trialCount} on trial`}
         icon={Users}
         tone="emerald"
       />
@@ -80,16 +101,20 @@ export function PauseKitStatCards() {
 function StatCard({
   title,
   value,
+  formatValue,
   hint,
   icon: Icon,
   tone,
 }: {
   title: string;
-  value: number | string;
+  value: number;
+  formatValue?: (val: number) => string;
   hint: string;
   icon: React.ElementType;
   tone: "blue" | "emerald" | "amber" | "rose";
 }) {
+  const animatedValue = useCountUp(value, 1500, 100);
+  const displayValue = formatValue ? formatValue(animatedValue) : animatedValue;
   const tones = {
     blue: {
       wrap: "from-blue-500/10 to-blue-500/5 ring-blue-500/20",
@@ -140,10 +165,25 @@ function StatCard({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold tracking-tight">{value}</div>
+        <div className="text-2xl font-bold tracking-tight">{displayValue}</div>
         <div className={cn("flex items-center mt-1 text-xs", t.hint)}>
           <span className="font-medium">{hint}</span>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SkeletonStatCard() {
+  return (
+    <Card className="border-none bg-muted/20 shadow-none ring-1 ring-border/50">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="size-8 rounded-lg" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-8 w-16 mb-2" />
+        <Skeleton className="h-3 w-32" />
       </CardContent>
     </Card>
   );

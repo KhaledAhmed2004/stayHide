@@ -1,0 +1,207 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Copy, Download, Loader2, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { authService } from "@/services/auth.service";
+
+interface Enable2FAModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+}
+
+export function Enable2FAModal({ open, onOpenChange, onSuccess }: Enable2FAModalProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [qrCode, setQrCode] = useState("");
+  const [setupKey, setSetupKey] = useState("");
+  const [otp, setOtp] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      let isMounted = true;
+      setStep(1);
+      setOtp("");
+      setLoading(true);
+
+      authService.generate2FA()
+        .then(res => {
+          if (isMounted) {
+            if (res.success && res.data) {
+              setQrCode(res.data.qrCode);
+              setSetupKey(res.data.setupKey);
+            } else {
+              toast.error("Failed to generate 2FA");
+              onOpenChange(false);
+            }
+          }
+        })
+        .catch(err => {
+          if (isMounted) {
+            toast.error(err?.message || "Failed to generate 2FA");
+            onOpenChange(false);
+          }
+        })
+        .finally(() => {
+          if (isMounted) setLoading(false);
+        });
+
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [open, onOpenChange]);
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otp.length < 6) return;
+    setLoading(true);
+    try {
+      const res = await authService.enable2FA(otp);
+      if (res.success && res.data?.backupCodes) {
+        setBackupCodes(res.data.backupCodes);
+        setStep(3);
+        toast.success("Two-factor authentication enabled successfully");
+        onSuccess(); // Update parent state or refetch profile
+      } else {
+        toast.error("Invalid OTP code");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to enable 2FA");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const downloadCodes = () => {
+    const text = backupCodes.join("\n");
+    const blob = new Blob([text], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "backup-codes.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const copyCodes = () => {
+    navigator.clipboard.writeText(backupCodes.join("\n"));
+    toast.success("Backup codes copied to clipboard");
+  };
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent className="sm:max-w-md">
+        {step === 1 && (
+          <>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Setup Two-Factor Authentication</AlertDialogTitle>
+              <AlertDialogDescription>
+                Scan this QR code with your authenticator app (e.g. Google Authenticator, Authy).
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="flex flex-col items-center justify-center space-y-4 py-4">
+              {loading ? (
+                <div className="flex h-48 w-48 items-center justify-center border rounded-md">
+                  <Loader2 className="size-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <>
+                  {qrCode && (
+                    <div className="bg-white p-2 rounded-md border">
+                      <img src={qrCode} alt="QR Code" className="h-48 w-48" />
+                    </div>
+                  )}
+                  <div className="text-center">
+                    <p className="text-sm font-medium">Or enter this key manually:</p>
+                    <code className="text-xs bg-muted p-1 rounded mt-1 block">{setupKey}</code>
+                  </div>
+                </>
+              )}
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <Button onClick={() => setStep(2)} disabled={loading || !qrCode}>Next</Button>
+            </AlertDialogFooter>
+          </>
+        )}
+
+        {step === 2 && (
+          <form onSubmit={handleVerify}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Verify Authentication</AlertDialogTitle>
+              <AlertDialogDescription>
+                Enter the 6-digit code generated by your authenticator app to confirm setup.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="py-6">
+              <Input
+                type="text"
+                placeholder="000000"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                maxLength={6}
+                className="text-center text-2xl tracking-widest"
+                autoFocus
+              />
+            </div>
+            <AlertDialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setStep(1)} disabled={loading}>Back</Button>
+              <Button type="submit" disabled={loading || otp.length < 6}>
+                {loading && <Loader2 className="mr-2 size-4 animate-spin" />}
+                Verify & Enable
+              </Button>
+            </AlertDialogFooter>
+          </form>
+        )}
+
+        {step === 3 && (
+          <>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                <ShieldAlert className="size-5 text-amber-500" />
+                Save your backup codes
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                These backup codes can be used to access your account if you lose access to your authenticator app. 
+                <strong className="block text-destructive mt-2">You will only see these codes once. Please save them securely!</strong>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="bg-muted rounded-md p-4 grid grid-cols-2 gap-2 my-4">
+              {backupCodes.map((code, i) => (
+                <code key={i} className="text-sm font-mono">{code}</code>
+              ))}
+            </div>
+            <div className="flex gap-2 justify-center mb-2">
+              <Button type="button" variant="outline" size="sm" onClick={copyCodes}>
+                <Copy className="mr-2 size-4" /> Copy
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={downloadCodes}>
+                <Download className="mr-2 size-4" /> Download .txt
+              </Button>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={() => onOpenChange(false)}>I have saved them</AlertDialogAction>
+            </AlertDialogFooter>
+          </>
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

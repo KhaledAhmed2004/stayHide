@@ -18,6 +18,9 @@ import {
   UserCheck,
   Users as UsersIcon,
   X,
+  Flame,
+  MapPin,
+  Calendar,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,6 +62,8 @@ import {
   getInitials,
   planLabels,
   relativeTime,
+  statusLabels,
+  statusStyles,
   subscriptionStatusLabels,
   subscriptionStatusStyles,
   trialDaysLeft,
@@ -74,7 +79,6 @@ import {
 } from "@/lib/mock/users";
 import { cn } from "@/lib/utils";
 import type {
-  EngagementLevel,
   ManagedUser,
   ManagedUserStatus,
   SubscriptionStatus,
@@ -89,7 +93,6 @@ type FilterTab =
   | "cancelled"
   | "free";
 
-type EngagementFilter = "all" | EngagementLevel;
 type SubStatusFilter = "all" | SubscriptionStatus;
 
 const PAGE_SIZE = 12;
@@ -107,8 +110,6 @@ export default function UsersPage() {
 
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FilterTab>("all");
-  const [engagementFilter, setEngagementFilter] =
-    useState<EngagementFilter>("all");
   const [subStatusFilter, setSubStatusFilter] =
     useState<SubStatusFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -118,6 +119,7 @@ export default function UsersPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [detailsTarget, setDetailsTarget] = useState<ManagedUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<ManagedUser | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const stats = useMemo(() => {
@@ -203,12 +205,7 @@ export default function UsersPage() {
           break;
       }
 
-      if (engagementFilter !== "all" && u.engagement !== engagementFilter)
-        return false;
-      if (
-        subStatusFilter !== "all" &&
-        u.subscriptionStatus !== subStatusFilter
-      )
+      if (subStatusFilter !== "all" && u.subscriptionStatus !== subStatusFilter)
         return false;
 
       if (!q) return true;
@@ -219,7 +216,7 @@ export default function UsersPage() {
         u.conditions.some((c) => c.toLowerCase().includes(q))
       );
     });
-  }, [users, search, tab, engagementFilter, subStatusFilter]);
+  }, [users, search, tab, subStatusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -233,13 +230,11 @@ export default function UsersPage() {
   const hasFilters =
     search.trim() !== "" ||
     tab !== "all" ||
-    engagementFilter !== "all" ||
     subStatusFilter !== "all";
 
   const resetFilters = () => {
     setSearch("");
     setTab("all");
-    setEngagementFilter("all");
     setSubStatusFilter("all");
     setPage(1);
   };
@@ -286,8 +281,14 @@ export default function UsersPage() {
   };
 
   const handleCancelSub = (u: ManagedUser) => {
-    cancelSubscription(u.id);
-    toast.success(`${u.name}'s subscription cancelled`);
+    setCancelTarget(u);
+  };
+
+  const handleConfirmCancelSub = async () => {
+    if (!cancelTarget) return;
+    cancelSubscription(cancelTarget.id);
+    toast.success(`${cancelTarget.name}'s subscription cancelled`);
+    setCancelTarget(null);
   };
 
   const handleReactivate = (u: ManagedUser) => {
@@ -335,7 +336,6 @@ export default function UsersPage() {
         "Plan",
         "Subscription",
         "MRR",
-        "Engagement",
         "Streak",
         "Last Active",
       ],
@@ -347,7 +347,6 @@ export default function UsersPage() {
         u.plan,
         u.subscriptionStatus,
         String(u.mrr),
-        u.engagement,
         String(u.currentStreak),
         u.lastActiveAt ?? "",
       ]),
@@ -399,11 +398,11 @@ export default function UsersPage() {
           tone="blue"
         />
         <StatCard
-          title="MRR"
-          value={formatMoney(stats.mrr)}
-          hint={`From ${stats.activePaying} active subscribers`}
-          icon={CircleDollarSign}
-          tone="emerald"
+          title="At Risk"
+          value={stats.atRisk}
+          hint="Low engagement users"
+          icon={AlertTriangle}
+          tone="amber"
         />
         <StatCard
           title="Trials ending"
@@ -455,25 +454,6 @@ export default function UsersPage() {
               className="h-10 pl-9"
             />
           </div>
-          <Select
-            value={engagementFilter}
-            onValueChange={(v) => {
-              setEngagementFilter((v ?? "all") as EngagementFilter);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="h-10 w-full sm:w-44">
-              <SelectValue placeholder="Engagement" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All engagement</SelectItem>
-              <SelectItem value="high">High</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="low">Low</SelectItem>
-              <SelectItem value="at_risk">At risk</SelectItem>
-              <SelectItem value="dormant">Dormant</SelectItem>
-            </SelectContent>
-          </Select>
           <Select
             value={subStatusFilter}
             onValueChange={(v) => {
@@ -557,6 +537,7 @@ export default function UsersPage() {
                     />
                   </TableHead>
                   <TableHead>Member</TableHead>
+                  <TableHead>Profile</TableHead>
                   <TableHead>Subscription</TableHead>
                   <TableHead>Engagement</TableHead>
                   <TableHead>Streak</TableHead>
@@ -653,6 +634,19 @@ export default function UsersPage() {
         onConfirm={handleConfirmDelete}
       />
       <ConfirmDialog
+        isOpen={cancelTarget !== null}
+        onClose={() => setCancelTarget(null)}
+        title="Cancel subscription?"
+        description={
+          cancelTarget
+            ? `Are you sure you want to cancel ${cancelTarget.name}'s subscription? They will lose access at the end of their billing period.`
+            : ""
+        }
+        confirmText="Cancel subscription"
+        variant="danger"
+        onConfirm={handleConfirmCancelSub}
+      />
+      <ConfirmDialog
         isOpen={bulkDeleteOpen}
         onClose={() => setBulkDeleteOpen(false)}
         title={`Delete ${selected.size} member${selected.size === 1 ? "" : "s"}?`}
@@ -725,24 +719,22 @@ function UserRow({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <p className="truncate text-sm font-semibold">{user.name}</p>
-              {user.flagged && (
-                <Flag
-                  className="size-3 text-amber-600 dark:text-amber-400"
-                  aria-label="Flagged"
-                />
-              )}
-              {user.cancerSurvivor && (
-                <Heart
-                  className="size-3 text-rose-500"
-                  aria-label="Cancer survivor"
-                />
-              )}
             </div>
             <p className="truncate text-xs text-muted-foreground">
               {user.email}
-              {age !== null && ` · ${age}`}
-              {user.location && ` · ${user.location.split(",")[0]}`}
             </p>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell>
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-sm font-medium">
+            <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">{user.location ? user.location.split(",")[0] : "—"}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Calendar className="size-3.5 shrink-0" />
+            <span className="truncate">{age !== null ? `${age} years` : "—"}</span>
           </div>
         </div>
       </TableCell>
@@ -785,14 +777,22 @@ function UserRow({
       <TableCell>
         <span
           className={cn(
-            "inline-flex items-center gap-0.5 text-sm font-semibold tabular-nums",
+            "inline-flex items-center gap-1 text-sm font-semibold tabular-nums",
             user.currentStreak === 0
               ? "text-muted-foreground"
               : user.currentStreak >= 14
-              ? "text-emerald-600 dark:text-emerald-400"
+              ? "text-orange-600 dark:text-orange-500"
               : "text-foreground"
           )}
         >
+          {user.currentStreak > 0 && (
+            <Flame
+              className={cn(
+                "size-3.5",
+                user.currentStreak >= 14 ? "fill-orange-600/20 text-orange-600 dark:text-orange-500" : "text-muted-foreground"
+              )}
+            />
+          )}
           {user.currentStreak === 0 ? "—" : `${user.currentStreak}d`}
         </span>
       </TableCell>

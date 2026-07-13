@@ -177,11 +177,11 @@ export function SymptomFormModal({
         <DialogHeader className="border-b px-6 py-4">
           <DialogTitle className="inline-flex items-center gap-2">
             <Activity className="size-4" />
-            {isEdit ? "Edit symptom" : "Add symptom"}
+            {isEdit ? "View symptom" : "Add symptom"}
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Update this symptom in the tracker catalog."
+              ? "View this symptom's details."
               : "Add a symptom for members to log in their daily tracker."}
           </DialogDescription>
         </DialogHeader>
@@ -204,52 +204,7 @@ export function SymptomFormModal({
                 />
               </FormField>
 
-              <FormField
-                id="aliases"
-                label="Search aliases"
-                hint="Alternative terms users might search by — Enter or comma to add"
-              >
-                <Input
-                  id="aliases"
-                  value={aliasDraft}
-                  onChange={(e) => setAliasDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      addAlias();
-                    } else if (
-                      e.key === "Backspace" &&
-                      aliasDraft === "" &&
-                      form.aliases.length > 0
-                    ) {
-                      removeAlias(form.aliases[form.aliases.length - 1]);
-                    }
-                  }}
-                  onBlur={addAlias}
-                  placeholder="e.g. hot flush, vasomotor symptoms"
-                />
-                {form.aliases.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {form.aliases.map((a) => (
-                      <Badge
-                        key={a}
-                        variant="outline"
-                        className="gap-1 pl-2 pr-1 text-[11px] font-medium"
-                      >
-                        {a}
-                        <button
-                          type="button"
-                          onClick={() => removeAlias(a)}
-                          className="rounded-sm p-0.5 hover:bg-muted"
-                          aria-label={`Remove ${a}`}
-                        >
-                          <X className="size-2.5" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </FormField>
+
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField id="category" label="Category">
@@ -312,181 +267,18 @@ export function SymptomFormModal({
               </FormField>
             </FormSection>
 
-            <Separator />
 
-            {/* Tracking */}
-            <FormSection
-              title="Tracking"
-              description="How users will record this symptom in the app."
-            >
-              <FormField id="trackingType" label="Tracking type">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {SYMPTOM_TRACKING_TYPES.map((t) => {
-                    const isActive = form.trackingType === t.value;
-                    return (
-                      <button
-                        key={t.value}
-                        type="button"
-                        onClick={() => set("trackingType", t.value)}
-                        className={cn(
-                          "rounded-md border-2 px-3 py-2 text-left transition-colors",
-                          isActive
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-foreground/30"
-                        )}
-                      >
-                        <p
-                          className={cn(
-                            "text-sm font-semibold",
-                            isActive ? "text-primary" : "text-foreground"
-                          )}
-                        >
-                          {t.label}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground leading-snug">
-                          {t.description}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </FormField>
 
-              <FormField
-                id="prevalence"
-                label={`Prevalence: ${form.prevalence}%`}
-                hint="Percent of menopausal women who experience this. Influences default ordering in the app."
-              >
-                <input
-                  id="prevalence"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={form.prevalence}
-                  onChange={(e) => set("prevalence", Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-                <div className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>Rare</span>
-                  <span>Uncommon</span>
-                  <span>Common</span>
-                  <span>Very common</span>
-                </div>
-              </FormField>
-            </FormSection>
 
-            <Separator />
-
-            {/* Common triggers */}
-            <FormSection
-              title="Common food triggers"
-              description="What food compounds typically worsen this symptom. Powers the diet-symptom correlation engine."
-            >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {FOOD_TRIGGERS.map((trigger) => {
-                  const isOn = form.commonTriggers.includes(trigger.value);
-                  return (
-                    <label
-                      key={trigger.value}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-2.5 rounded-md border bg-muted/30 px-3 py-2 transition-colors",
-                        isOn && "border-primary bg-primary/5"
-                      )}
-                    >
-                      <Checkbox
-                        checked={isOn}
-                        onCheckedChange={() => toggleTrigger(trigger.value)}
-                        className="mt-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">{trigger.label}</p>
-                        <p className="text-[11px] text-muted-foreground leading-snug">
-                          {trigger.description}
-                        </p>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </FormSection>
-
-            <Separator />
-
-            {/* Related conditions */}
-            <FormSection
-              title="Related symptoms"
-              description="Other symptoms that often co-occur with this one. Helps the AI surface holistic insights."
-            >
-              <FormField
-                id="relatedConditions"
-                label="Related conditions"
-                hint="Enter or comma to add"
-              >
-                <Input
-                  id="relatedConditions"
-                  value={conditionDraft}
-                  onChange={(e) => setConditionDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      addCondition();
-                    } else if (
-                      e.key === "Backspace" &&
-                      conditionDraft === "" &&
-                      form.relatedConditions.length > 0
-                    ) {
-                      removeCondition(
-                        form.relatedConditions[
-                          form.relatedConditions.length - 1
-                        ]
-                      );
-                    }
-                  }}
-                  onBlur={addCondition}
-                  placeholder="e.g. Anxiety, Sleep loss"
-                />
-                {form.relatedConditions.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {form.relatedConditions.map((c) => (
-                      <Badge
-                        key={c}
-                        variant="outline"
-                        className="gap-1 pl-2 pr-1 text-[11px] font-medium"
-                      >
-                        {c}
-                        <button
-                          type="button"
-                          onClick={() => removeCondition(c)}
-                          className="rounded-sm p-0.5 hover:bg-muted"
-                          aria-label={`Remove ${c}`}
-                        >
-                          <X className="size-2.5" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </FormField>
-            </FormSection>
           </div>
 
           <DialogFooter className="border-t bg-muted/30 px-6 py-3">
             <Button
               type="button"
-              variant="ghost"
+              variant="default"
               onClick={() => onOpenChange(false)}
-              disabled={submitting}
             >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="mr-2 size-3.5 animate-spin" />}
-              {submitting
-                ? "Saving..."
-                : isEdit
-                ? "Save changes"
-                : "Add to catalog"}
+              Close
             </Button>
           </DialogFooter>
         </form>

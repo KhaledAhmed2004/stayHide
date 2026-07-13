@@ -1,5 +1,7 @@
 "use client";
 
+import { useState, useEffect } from "react";
+import { api } from "@/services/api";
 import {
   Activity,
   AlertTriangle,
@@ -49,7 +51,13 @@ import {
   trialDaysLeft,
 } from "./utils";
 import { cn } from "@/lib/utils";
-import type { ManagedUser } from "@/types";
+import type { 
+  ManagedUser,
+  ManagedUserStatus,
+  SubscriptionPlan,
+  SubscriptionStatus,
+  EngagementLevel
+} from "@/types";
 
 interface UserDetailsSheetProps {
   user: ManagedUser | null;
@@ -74,11 +82,53 @@ function formatMoney(n: number): string {
   }).format(n);
 }
 
+interface ApiUserResponse extends Omit<ManagedUser, "status" | "plan" | "subscriptionStatus" | "engagement"> {
+  status?: string;
+  plan?: string;
+  subscriptionStatus?: string;
+  engagement?: string;
+}
+
 export function UserDetailsSheet({
-  user,
+  user: initialUser,
   onOpenChange,
   onEdit,
 }: UserDetailsSheetProps) {
+  const [fetchedUser, setFetchedUser] = useState<ManagedUser | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFetchedUser(null);
+    if (initialUser) {
+      api.get<{ data: ApiUserResponse }>(`/v1/users/${initialUser.id}`)
+        .then((res) => {
+          const u = res.data;
+          setFetchedUser({
+            ...u,
+            status: (u.status || "active").toLowerCase() as ManagedUserStatus,
+            plan: (u.plan || "free").toLowerCase() as SubscriptionPlan,
+            subscriptionStatus: (u.subscriptionStatus || "free").toLowerCase() as SubscriptionStatus,
+            engagement: (u.engagement || "low").toLowerCase() as EngagementLevel,
+            mrr: u.mrr || 0,
+            conditions: u.conditions || [],
+            location: u.location || null,
+            menopauseType: u.menopauseType || "unknown",
+            hrtStatus: u.hrtStatus || "not_on_hrt",
+            cancerSurvivor: u.cancerSurvivor || false,
+            flagged: u.flagged || false,
+            notes: u.notes || null,
+            phone: u.phone || null,
+            emailOptIn: u.emailOptIn || false,
+            newsletterSubscribed: u.newsletterSubscribed || false,
+          });
+        })
+        .catch(err => {
+          console.error("Failed to fetch user details:", err);
+        });
+    }
+  }, [initialUser]);
+
+  const user = fetchedUser || initialUser;
   if (!user) return null;
   const age = ageFromDob(user.dateOfBirth);
   const trialDays = trialDaysLeft(user.trialEndsAt);
@@ -99,7 +149,7 @@ export function UserDetailsSheet({
         <SheetHeader className="border-b px-6 py-4">
           <SheetTitle className="text-base">Member details</SheetTitle>
           <SheetDescription>
-            Health profile, engagement, and subscription overview.
+            Engagement, subscription, and profile details.
           </SheetDescription>
         </SheetHeader>
 
@@ -116,12 +166,6 @@ export function UserDetailsSheet({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <h3 className="truncate text-lg font-bold">{user.name}</h3>
-                  {user.cancerSurvivor && (
-                    <Heart
-                      className="size-4 shrink-0 text-rose-500 fill-rose-500/30"
-                      aria-label="Cancer survivor"
-                    />
-                  )}
                 </div>
                 <p className="truncate text-sm text-muted-foreground">
                   {user.email}
@@ -136,15 +180,7 @@ export function UserDetailsSheet({
                   >
                     {statusLabels[user.status]}
                   </Badge>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-[10px] font-bold uppercase",
-                      subscriptionStatusStyles[user.subscriptionStatus]
-                    )}
-                  >
-                    {subscriptionStatusLabels[user.subscriptionStatus]}
-                  </Badge>
+
                   <Badge
                     variant="outline"
                     className={cn(
@@ -152,7 +188,7 @@ export function UserDetailsSheet({
                       engagementStyles[user.engagement]
                     )}
                   >
-                    {engagementLabels[user.engagement]}
+                    Engagement: {engagementLabels[user.engagement]}
                   </Badge>
                 </div>
               </div>
@@ -214,41 +250,6 @@ export function UserDetailsSheet({
             </div>
           </Section>
 
-          {/* Health profile */}
-          <Section title="Health profile">
-            <Row
-              icon={Stethoscope}
-              label="Menopause type"
-              value={menopauseLabels[user.menopauseType]}
-            />
-            <Row
-              icon={Calendar}
-              label="Diagnosed"
-              value={formatDate(user.diagnosedAt)}
-            />
-            <Row icon={Pill} label="HRT status" value={hrtLabels[user.hrtStatus]} />
-            {user.cancerSurvivor && (
-              <Row icon={Heart} label="History" value="Cancer survivor" />
-            )}
-            {user.conditions.length > 0 && (
-              <div className="pt-2">
-                <p className="mb-1.5 text-xs text-muted-foreground">
-                  Conditions / symptoms
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {user.conditions.map((c) => (
-                    <Badge
-                      key={c}
-                      variant="outline"
-                      className="text-[10px] font-medium"
-                    >
-                      {c}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Section>
 
           {/* Subscription */}
           <Section title="Subscription">
@@ -294,8 +295,8 @@ export function UserDetailsSheet({
             )}
           </Section>
 
-          {/* Contact */}
-          <Section title="Contact">
+          {/* Profile & Contact */}
+          <Section title="Profile & Contact">
             <Row icon={Mail} label="Email" value={user.email} />
             {user.phone && <Row icon={Phone} label="Phone" value={user.phone} />}
             {user.location && (
@@ -309,21 +310,9 @@ export function UserDetailsSheet({
               label="Email verified"
               value={user.emailVerified ? "Yes" : "No"}
             />
-            <Row
-              icon={Mail}
-              label="Marketing emails"
-              value={user.emailOptIn ? "Subscribed" : "Unsubscribed"}
-            />
+
           </Section>
 
-          {/* Notes */}
-          {user.notes && (
-            <Section title="Admin notes">
-              <p className="rounded-md bg-muted/50 px-3 py-2 text-sm leading-relaxed">
-                {user.notes}
-              </p>
-            </Section>
-          )}
 
           {/* Account meta */}
           <Section title="Account">

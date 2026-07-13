@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/billing", label: "Overview", icon: LayoutDashboard },
-  { href: "/billing/plans", label: "Plans", icon: Package },
+  { href: "/billing/plans", label: "Plan Settings", icon: Package },
   { href: "/billing/coupons", label: "Coupons", icon: Tags },
   { href: "/billing/refunds", label: "Refunds", icon: Receipt },
 ];

@@ -4,11 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Save, Send } from "lucide-react";
-import {
-  createLegalPage,
-  slugify,
-  updateLegalPage,
-} from "@/lib/mock/legal-pages";
+import { slugify } from "@/lib/mock/legal-pages";
+import { legalService } from "@/services/legal.service";
 import { LEGAL_PAGE_STATUSES, LEGAL_PAGE_TITLE_MAX_LENGTH } from "@/constants";
 import type { LegalPage, LegalPageStatus } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -39,39 +36,23 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
   const isEditing = !!initialData;
 
   const [title, setTitle] = useState(initialData?.title ?? "");
-  const [slug, setSlug] = useState(initialData?.slug ?? "");
-  const [slugTouched, setSlugTouched] = useState(!!initialData?.slug);
   const [status, setStatus] = useState<LegalPageStatus>(
     initialData?.status ?? "draft"
   );
   const [content, setContent] = useState(initialData?.content ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleTitleChange = (next: string) => {
-    setTitle(next);
-    if (!slugTouched) setSlug(slugify(next));
-  };
-
-  const handleSlugChange = (next: string) => {
-    setSlugTouched(true);
-    setSlug(next);
-  };
-
   const submit = async (overrideStatus?: LegalPageStatus) => {
     const finalStatus = overrideStatus ?? status;
     const trimmedTitle = title.trim();
-    const finalSlug = (slug.trim() || slugify(trimmedTitle)).toLowerCase();
+    const finalSlug = slugify(trimmedTitle).toLowerCase();
 
     if (!trimmedTitle) {
       toast.error("Title is required");
       return;
     }
     if (!finalSlug) {
-      toast.error("Slug is required");
-      return;
-    }
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(finalSlug)) {
-      toast.error("Slug can only contain lowercase letters, numbers, and hyphens");
+      toast.error("Generated slug is invalid");
       return;
     }
     if (!content || content === "<p></p>") {
@@ -82,15 +63,16 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
     try {
       setIsSubmitting(true);
       if (isEditing && initialData) {
-        updateLegalPage(initialData.id, {
+        await legalService.updateLegalPage(initialData.slug, {
           title: trimmedTitle,
           slug: finalSlug,
           status: finalStatus,
           content,
         });
         toast.success("Legal page updated");
+        router.refresh();
       } else {
-        createLegalPage({
+        const res = await legalService.createLegalPage({
           title: trimmedTitle,
           slug: finalSlug,
           status: finalStatus,
@@ -101,9 +83,10 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
             ? "Legal page published"
             : "Legal page saved as draft"
         );
+        if (res.success && res.data) {
+          router.push(`/legal-pages/${res.data.slug}`);
+        }
       }
-      router.push("/legal-pages");
-      router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       toast.error(message);
@@ -135,7 +118,7 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
             <Input
               id="title"
               value={title}
-              onChange={(e) => handleTitleChange(e.target.value)}
+              onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Privacy Policy"
               maxLength={LEGAL_PAGE_TITLE_MAX_LENGTH}
               required
@@ -146,31 +129,6 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
             </p>
           </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="slug">
-              URL Slug <span className="text-destructive">*</span>
-            </Label>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground whitespace-nowrap">
-                /legal/
-              </span>
-              <Input
-                id="slug"
-                value={slug}
-                onChange={(e) => handleSlugChange(e.target.value)}
-                onBlur={() => {
-                  if (!slug && title) setSlug(slugify(title));
-                }}
-                placeholder="privacy-policy"
-                required
-                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                className="h-10"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Lowercase, hyphens only. Auto-filled from title.
-            </p>
-          </div>
 
           <div className="grid gap-2">
             <Label htmlFor="status">Status</Label>
@@ -182,7 +140,9 @@ export function LegalPageForm({ initialData }: LegalPageFormProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {LEGAL_PAGE_STATUSES.map((s) => (
+                {LEGAL_PAGE_STATUSES.filter(
+                  (s) => isEditing || s.value !== "archived"
+                ).map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     {s.label}
                   </SelectItem>

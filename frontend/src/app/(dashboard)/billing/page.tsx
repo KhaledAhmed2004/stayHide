@@ -8,14 +8,13 @@ import { BillingNav } from "@/components/billing/billing-nav";
 import { SubscriptionStats } from "@/components/billing/subscription-stats";
 import { AdvancedMetrics } from "@/components/billing/advanced-metrics";
 import { MrrTrendChart } from "@/components/billing/mrr-trend-chart";
-import { PlanDistributionCard } from "@/components/billing/plan-distribution-card";
+
 import { AttentionAlerts } from "@/components/billing/attention-alerts";
 import { SubscriptionsTable } from "@/components/billing/subscriptions-table";
 import { SubscriptionDetailsSheet } from "@/components/billing/subscription-details-sheet";
 import { PlatformInvoicesCard } from "@/components/billing/platform-invoices-card";
 import {
   useMrrTrend,
-  usePlanDistribution,
   usePlatformInvoices,
   usePlatformMetrics,
   useSubscriptions,
@@ -26,7 +25,7 @@ export default function AdminBillingPage() {
   const metrics = usePlatformMetrics();
   const subscriptions = useSubscriptions();
   const trend = useMrrTrend();
-  const distribution = usePlanDistribution();
+
   const invoices = usePlatformInvoices();
 
   const [selected, setSelected] = useState<CustomerSubscription | null>(null);
@@ -109,9 +108,8 @@ export default function AdminBillingPage() {
       <AdvancedMetrics metrics={metrics} />
 
       {/* Charts */}
-      <div className="grid gap-4 lg:grid-cols-7">
+      <div className="grid gap-4">
         <MrrTrendChart data={trend} />
-        <PlanDistributionCard data={distribution} />
       </div>
 
       {/* Attention alerts */}

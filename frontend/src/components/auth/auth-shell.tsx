@@ -10,8 +10,8 @@ interface AuthShellProps {
 }
 
 const DEFAULT_QUOTE = {
-  text: "Team Manager brings every project, seat, and teammate into one clear view — so we can stop hunting for context and start shipping.",
-  author: "Your workspace dashboard",
+  text: "helping women navigate early menopause with confidence",
+  author: "support understand guidance community",
 };
 
 export function AuthShell({ children, quote = DEFAULT_QUOTE }: AuthShellProps) {
@@ -23,7 +23,7 @@ export function AuthShell({ children, quote = DEFAULT_QUOTE }: AuthShellProps) {
             <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <LayoutDashboard className="size-4" />
             </div>
-            Team Manager
+            the pause kit
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center">

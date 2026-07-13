@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Users } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -10,7 +11,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useUsers } from "@/hooks/use-users";
+import { Skeleton } from "@/components/ui/skeleton";
+import { adminService, type SubscriberFunnelMetrics } from "@/services/admin.service";
 import { cn } from "@/lib/utils";
 
 interface FunnelStage {
@@ -21,28 +23,56 @@ interface FunnelStage {
 }
 
 export function SubscriberFunnelCard() {
-  const users = useUsers();
+  const [metrics, setMetrics] = useState<SubscriberFunnelMetrics | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const trial = users.filter((u) => u.subscriptionStatus === "trialing").length;
-  const active = users.filter((u) => u.subscriptionStatus === "active").length;
-  const cancelled = users.filter(
-    (u) => u.subscriptionStatus === "cancelled"
-  ).length;
-  const expired = users.filter(
-    (u) => u.subscriptionStatus === "expired"
-  ).length;
-  const free = users.filter((u) => u.subscriptionStatus === "free").length;
+  useEffect(() => {
+    const fetchFunnel = async () => {
+      try {
+        const response = await adminService.getSubscriberFunnel();
+        if (response.success) {
+          setMetrics(response.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch subscriber funnel:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchFunnel();
+  }, []);
 
-  const total = users.length;
+  if (isLoading || !metrics) {
+    return (
+      <Card className="lg:col-span-4">
+        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="inline-flex items-center gap-2 text-base">
+              <Users className="size-4 text-blue-500" />
+              Subscriber funnel
+            </CardTitle>
+            <Skeleton className="h-4 w-32 mt-2" />
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+           <Skeleton className="h-[200px] w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const {
+    free,
+    trialing: trial,
+    active,
+    cancelled,
+    totalMembers: total,
+    trialConversionRate: conversionRate,
+    churnRate
+  } = metrics;
+
   const totalPaying = active;
-  const conversionRate =
-    trial + active === 0
-      ? 0
-      : Math.round((active / (trial + active)) * 100);
-  const churnRate =
-    active + cancelled === 0
-      ? 0
-      : Math.round((cancelled / (active + cancelled)) * 100);
 
   const stages: FunnelStage[] = [
     {
@@ -65,7 +95,7 @@ export function SubscriberFunnelCard() {
     },
     {
       label: "Cancelled",
-      count: cancelled + expired,
+      count: cancelled,
       color: "bg-rose-500",
       description: "Churned (cancelled/expired)",
     },
@@ -74,7 +104,7 @@ export function SubscriberFunnelCard() {
   const max = Math.max(...stages.map((s) => s.count), 1);
 
   return (
-    <Card className="lg:col-span-4">
+    <Card className="lg:col-span-4 h-full flex flex-col">
       <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
         <div>
           <CardTitle className="inline-flex items-center gap-2 text-base">
@@ -90,7 +120,7 @@ export function SubscriberFunnelCard() {
           size="sm"
           className="h-8 text-xs"
           nativeButton={false}
-          render={<Link href="/users" />}
+          render={<Link href="/billing" />}
         >
           View all
           <ArrowRight className="ml-1 size-3" />

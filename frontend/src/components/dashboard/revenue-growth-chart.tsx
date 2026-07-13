@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -22,21 +23,9 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
-
-const chartData = [
-  { month: "May", revenue: 18400 },
-  { month: "Jun", revenue: 22100 },
-  { month: "Jul", revenue: 20800 },
-  { month: "Aug", revenue: 26500 },
-  { month: "Sep", revenue: 31200 },
-  { month: "Oct", revenue: 29400 },
-  { month: "Nov", revenue: 34800 },
-  { month: "Dec", revenue: 38600 },
-  { month: "Jan", revenue: 41200 },
-  { month: "Feb", revenue: 44800 },
-  { month: "Mar", revenue: 52100 },
-  { month: "Apr", revenue: 58400 },
-];
+import { adminService, ChartMetric } from "@/services/admin.service";
+import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const chartConfig = {
   revenue: {
@@ -51,10 +40,48 @@ function formatCurrency(value: number): string {
 }
 
 export function RevenueGrowthChart() {
-  const latest = chartData[chartData.length - 1].revenue;
-  const prev = chartData[chartData.length - 2].revenue;
-  const delta = ((latest - prev) / prev) * 100;
-  const total = chartData.reduce((sum, d) => sum + d.revenue, 0);
+  const [chartData, setChartData] = useState<ChartMetric[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchChartMetrics() {
+      try {
+        const response = await adminService.getChartMetrics();
+        if (response.success && response.data) {
+          setChartData(response.data);
+        }
+      } catch (error) {
+        toast.error("Failed to load chart metrics");
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchChartMetrics();
+  }, []);
+
+  if (loading) {
+    return (
+      <Card className="col-span-1 lg:col-span-4">
+        <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+          <div>
+            <Skeleton className="h-6 w-32 mb-1" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <Skeleton className="h-8 w-24" />
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-[240px] w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (chartData.length === 0) return null;
+
+  const latest = chartData[chartData.length - 1].revenue || 0;
+  const prev = chartData[chartData.length - 2]?.revenue || latest;
+  const delta = prev > 0 ? ((latest - prev) / prev) * 100 : 0;
+  const total = chartData.reduce((sum, d) => sum + (d.revenue || 0), 0);
   const isUp = delta >= 0;
 
   return (

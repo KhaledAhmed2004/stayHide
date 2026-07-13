@@ -8,6 +8,7 @@ import {
   Trash2,
   Copy,
   ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,9 +24,10 @@ import type { LegalPage, LegalPageStatus } from "@/types";
 
 interface LegalPageActions {
   onEdit: (page: LegalPage) => void;
-  onDuplicate: (page: LegalPage) => void;
   onDelete: (page: LegalPage) => void;
   onPreview: (page: LegalPage) => void;
+  onRestore?: (page: LegalPage) => void;
+  onHardDelete?: (page: LegalPage) => void;
 }
 
 const statusStyles: Record<LegalPageStatus, string> = {
@@ -152,35 +154,51 @@ export function getLegalPageColumns(
                 <MoreHorizontal className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem
-                  onClick={() => actions.onEdit(page)}
-                  className="cursor-pointer"
-                >
-                  <Pencil className="mr-2 size-4 text-muted-foreground" />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => actions.onPreview(page)}
-                  className="cursor-pointer"
-                >
-                  <ExternalLink className="mr-2 size-4 text-muted-foreground" />
-                  Preview
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => actions.onDuplicate(page)}
-                  className="cursor-pointer"
-                >
-                  <Copy className="mr-2 size-4 text-muted-foreground" />
-                  Duplicate
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => actions.onDelete(page)}
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Delete
-                </DropdownMenuItem>
+                {page.isDeleted ? (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => actions.onRestore?.(page)}
+                      className="cursor-pointer"
+                    >
+                      <RefreshCw className="mr-2 size-4 text-muted-foreground" />
+                      Restore
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => actions.onHardDelete?.(page)}
+                      className="text-destructive focus:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      Delete Permanently
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => actions.onEdit(page)}
+                      className="cursor-pointer"
+                    >
+                      <Pencil className="mr-2 size-4 text-muted-foreground" />
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => actions.onPreview(page)}
+                      className="cursor-pointer"
+                    >
+                      <ExternalLink className="mr-2 size-4 text-muted-foreground" />
+                      Preview
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => actions.onDelete(page)}
+                      className="text-destructive focus:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      Move to Trash
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

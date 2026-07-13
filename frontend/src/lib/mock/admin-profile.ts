@@ -70,7 +70,9 @@ let activeSessions: AdminSession[] = [
 
 export interface AdminSession {
   id: string;
+  tokenId?: string;
   device: string;
+  os?: string | null;
   browser: string;
   location: string;
   ipAddress: string;

@@ -61,17 +61,26 @@ import {
   LayoutGrid,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   searchKey?: string
+  isLoading?: boolean
+  emptyState?: React.ReactNode
+  emptyStateTitle?: string
+  emptyStateDescription?: string
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
   searchKey,
+  isLoading,
+  emptyState,
+  emptyStateTitle = "No results found",
+  emptyStateDescription = "Try adjusting your search or filters",
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
@@ -207,7 +216,17 @@ export function DataTable<TData, TValue>({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i} className="hover:bg-transparent border-b">
+                  {columns.map((_, j) => (
+                    <TableCell key={j} className={densityClasses[density]}>
+                      <Skeleton className="h-6 w-full" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
@@ -228,11 +247,12 @@ export function DataTable<TData, TValue>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-32 text-center text-muted-foreground"
+                  className="h-56 text-center text-muted-foreground py-10"
                 >
                   <div className="flex flex-col items-center justify-center gap-1">
-                    <p className="font-medium text-foreground">No results found</p>
-                    <p className="text-sm">Try adjusting your search or filters</p>
+                    <p className="font-medium text-foreground">{emptyStateTitle}</p>
+                    <p className="text-sm">{emptyStateDescription}</p>
+                    {emptyState && <div className="mt-6">{emptyState}</div>}
                   </div>
                 </TableCell>
               </TableRow>

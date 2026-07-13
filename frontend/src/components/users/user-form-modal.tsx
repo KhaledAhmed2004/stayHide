@@ -226,115 +226,6 @@ export function UserFormModal({
               </div>
             </FormSection>
 
-            <Separator />
-
-            {/* Health profile */}
-            <FormSection
-              title="Health profile"
-              description="Used to personalize content and AI coach recommendations."
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormField id="menopauseType" label="Menopause type">
-                  <Select
-                    value={form.menopauseType}
-                    onValueChange={(v) => {
-                      if (v) set("menopauseType", v as MenopauseType);
-                    }}
-                  >
-                    <SelectTrigger id="menopauseType" className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MENOPAUSE_TYPES.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>
-                          {t.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-                <FormField id="hrtStatus" label="HRT status">
-                  <Select
-                    value={form.hrtStatus}
-                    onValueChange={(v) => {
-                      if (v) set("hrtStatus", v as HrtStatus);
-                    }}
-                  >
-                    <SelectTrigger id="hrtStatus" className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {HRT_STATUSES.map((h) => (
-                        <SelectItem key={h.value} value={h.value}>
-                          {h.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-              </div>
-
-              <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">Cancer survivor</p>
-                  <p className="text-xs text-muted-foreground">
-                    Tags this member for relevant content and support resources.
-                  </p>
-                </div>
-                <Switch
-                  checked={form.cancerSurvivor}
-                  onCheckedChange={(v) => set("cancerSurvivor", v)}
-                />
-              </div>
-
-              <FormField
-                id="conditionInput"
-                label="Conditions / symptoms"
-                hint="Press Enter or comma to add. Click × to remove."
-              >
-                <Input
-                  id="conditionInput"
-                  value={conditionInput}
-                  onChange={(e) => setConditionInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === ",") {
-                      e.preventDefault();
-                      addCondition();
-                    } else if (
-                      e.key === "Backspace" &&
-                      conditionInput === "" &&
-                      form.conditions.length > 0
-                    ) {
-                      removeCondition(form.conditions[form.conditions.length - 1]);
-                    }
-                  }}
-                  placeholder="e.g. Hot flashes, Insomnia, Anxiety"
-                />
-                {form.conditions.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {form.conditions.map((c) => (
-                      <Badge
-                        key={c}
-                        variant="outline"
-                        className="gap-1 pl-2 pr-1 text-[11px] font-medium"
-                      >
-                        {c}
-                        <button
-                          type="button"
-                          onClick={() => removeCondition(c)}
-                          className="rounded-sm p-0.5 hover:bg-muted"
-                          aria-label={`Remove ${c}`}
-                        >
-                          <X className="size-2.5" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </FormField>
-            </FormSection>
-
-            <Separator />
 
             {/* Account */}
             <FormSection title="Account">
@@ -404,17 +295,7 @@ export function UserFormModal({
 
             <Separator />
 
-            {/* Notes */}
-            <FormSection title="Admin notes">
-              <Textarea
-                value={form.notes}
-                onChange={(e) => set("notes", e.target.value)}
-                placeholder="Internal notes — not visible to the member."
-                rows={3}
-                maxLength={500}
-                className="resize-none"
-              />
-            </FormSection>
+
           </div>
 
           <DialogFooter className="border-t bg-muted/30 px-6 py-3">
